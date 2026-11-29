@@ -26,6 +26,27 @@ grafana.{$DOMAIN} {
 	reverse_proxy web:3000
 }
 
+# Static sites kept in other repos: each is a folder under sites/, uploaded by its own project's
+# deploy script (see sites/README.md). anna = a preview copy of a storefront whose real address is
+# elsewhere, so search engines are told to stay out.
+anna.{$DOMAIN} {
+	encode zstd gzip
+	root * /srv/sites/anna
+	header X-Robots-Tag "noindex, nofollow"
+	# Pages, styles and scripts are checked with the server on every visit, so an upload shows at
+	# once. Fonts and pictures may be reused for a day.
+	@fixed path /assets/fonts/* /assets/art/*
+	header @fixed Cache-Control "public, max-age=86400"
+	@fresh not path /assets/fonts/* /assets/art/*
+	header @fresh Cache-Control "no-cache"
+	file_server
+	# A missing picture must not be remembered as missing for a day.
+	handle_errors {
+		header Cache-Control "no-cache"
+		respond "{err.status_code} {err.status_text}"
+	}
+}
+
 # Metrics ingest only. Prometheus' query API and UI are deliberately NOT routed here: the
 # ingest token would otherwise also grant read access to everything the server has recorded.
 # Grafana reads Prometheus over the internal network instead, where no token is involved.

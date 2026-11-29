@@ -202,6 +202,7 @@ service that never starts serving:
 | A | `grafana` | `SERVER_IP` | dashboards |
 | A | `otel` | `SERVER_IP` | metrics ingest |
 | A | `tools` | `SERVER_IP` | browser tools (`WEB_SUBDOMAIN`, step 15) |
+| A | `anna` | `SERVER_IP` | static site kept in another repo (step 16) |
 
 **Gotcha:** delete the registrar's default parking records first — Namecheap ships a URL Redirect
 Record on `@` and a `www` CNAME to its parking page, and a redirect record can't coexist with an A
@@ -547,6 +548,51 @@ curl -s -o /dev/null -w '%{http_code}\n' https://tools.DOMAIN/                 #
 
 Then open `https://tools.DOMAIN/roas-forecast`, upload an export, and open the page in another
 browser: it shows the same export, with the upload's date and time in the footer.
+
+## 16. Static sites — `anna.DOMAIN` (optional)
+
+Sites Caddy serves as plain files, whose source is kept in another repo. So far one: `anna.DOMAIN`,
+a preview copy of a storefront that will live at its own domain, from `margin-gallery/` in the
+private `techno-tools` repo. Nothing is built here and no container is added: the files sit in
+`sites/anna/` on the server, and Caddy gets `sites/` as a read-only mount.
+
+There is no sign-in. Every response carries `X-Robots-Tag: noindex`, because the address people
+should find is the real one. Pages, styles and scripts are revalidated on every visit, so an upload
+shows at once; fonts and pictures are cached for a day.
+
+### 16.1 Start
+
+The `anna` A record from step 9 comes first: Caddy asks for the certificate as soon as it knows the
+hostname, and failed attempts count against Let's Encrypt's limits.
+
+```sh
+# Mac, from this repo's root. --inplace: the Caddyfile is a single-file mount (see README.md)
+rsync -av --inplace deploy/Caddyfile ADMIN@SERVER_IP:/opt/daemon-tools/Caddyfile
+rsync -av deploy/docker-compose.yml ADMIN@SERVER_IP:/opt/daemon-tools/
+rsync -av deploy/sites/ ADMIN@SERVER_IP:/opt/daemon-tools/sites/
+
+# Mac, from techno-tools/margin-gallery: fills sites/anna/
+./deploy.sh
+
+# server
+cd /opt/daemon-tools
+docker compose up -d caddy           # recreated for the new mount; the other sites blink once
+```
+
+**Gotcha:** `sites/` must exist before Caddy is recreated, which the third rsync takes care of.
+Docker creates a missing bind-mount source by itself, owned by root, and the site's upload then
+fails with "permission denied". If that happened: `sudo chown -R "$USER:" /opt/daemon-tools/sites`.
+
+### 16.2 Verify
+
+```sh
+curl -sI https://anna.DOMAIN/ | grep -iE '^(HTTP|cache-control|x-robots-tag)'   # 200, no-cache, noindex
+curl -s -o /dev/null -w '%{http_code}\n' https://anna.DOMAIN/nope               # 404
+```
+
+Later uploads are only `./deploy.sh` in the site's project: Caddy reads the files on each request,
+so nothing here restarts. A second site is a new block in the Caddyfile, an A record, an upload and
+`docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`.
 
 ---
 

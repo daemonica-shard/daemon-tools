@@ -104,6 +104,16 @@ And by `.github/workflows/deploy-web.yml`: `ghcr.io/<owner>/daemon-tools-web:lat
 NOTE: the first push creates the GHCR package as **private**. Make it public once
 (GitHub → org → Packages → daemon-tools-mcp → settings) so the server can pull anonymously.
 
+## Static sites
+
+`sites/<name>/` on the server holds plain-file sites whose source is kept in another repo. Caddy
+serves each at the hostname its block in the Caddyfile names, so far only `anna.<domain>`. They
+are uploaded by their own project's deploy script, never by anything in this repo: see
+[sites/README.md](sites/README.md), and step 16 of [SETUP.md](SETUP.md) for the one-time setup.
+
+Like `config/`, the files exist only on the server and are ignored by git. Unlike `config/`, they
+need no backup: running the site's deploy script again puts them back.
+
 ## Routine operations
 
 - Add a person/key: `pnpm keygen` locally → paste hash into `config/<env>/tenants.yaml` → `docker compose restart mcp` (or `mcp-dev`)

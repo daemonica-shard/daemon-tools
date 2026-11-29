@@ -47,3 +47,7 @@ pnpm-debug.log*
 
 # Uploads to a local web server: real spend and revenue
 web/data/
+
+# Static sites served from the box live in their own repos; only the README is ours
+deploy/sites/*
+!deploy/sites/README.md

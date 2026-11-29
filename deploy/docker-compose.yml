@@ -16,6 +16,8 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./landing:/srv/landing:ro
+      # Static sites whose files are not in this repo: one folder per site, see sites/README.md.
+      - ./sites:/srv/sites:ro
       - caddy_data:/data
       - caddy_config:/config
 

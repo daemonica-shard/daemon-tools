@@ -159,10 +159,14 @@ services:
         condition: service_healthy
 
   # Browser tools at WEB_SUBDOMAIN.DOMAIN: the ROAS forecast so far, at /roas-forecast/. No
-  # sign-in: anyone with a page's address can open it and upload. Uploads live in web_data.
+  # sign-in: anyone with a page's address can open it and upload. Uploads and the daily Adjust
+  # pulls live in web_data. Without the two Adjust tokens in .env there is no pull, only uploads.
   web:
     image: ghcr.io/${GHCR_OWNER}/daemon-tools-web:latest
     restart: unless-stopped
+    environment:
+      ADJUST_API_TOKEN: ${ADJUST_API_TOKEN:-}
+      ADJUST_APP_TOKEN: ${ADJUST_APP_TOKEN:-}
     volumes:
       - web_data:/data
     healthcheck:

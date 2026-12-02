@@ -1,23 +1,28 @@
 import express from "express";
 import { loadAdjustExport } from "@daemon-tools/roas-forecast";
-import type { ExportStore } from "./store.js";
+import type { ExportInfo, ExportStore, SavedExport } from "./store.js";
 
 export interface AppOptions {
   /** The forecast page, built to read and save its export at `api/export`. */
   roasPage: string;
+  /** What people upload. */
   roasExports: ExportStore;
+  /** The daily Adjust pulls, when the server makes them. The page opens on the newest. */
+  roasPulls?: ExportStore;
   /** Largest accepted upload, in bytes. The page itself refuses files over 15 MB. */
   maxUpload?: number;
 }
 
 const ROAS = "/roas-forecast";
 
+type Source = "pull" | "upload";
+
 /**
  * There is no sign-in: anyone with a page's address can open it and upload. The root answers 404
  * and every response asks search engines to stay out, so the address isn't handed out, but that is
  * all the protection there is.
  */
-export function createApp({ roasPage, roasExports, maxUpload = 20 * 1024 * 1024 }: AppOptions): express.Express {
+export function createApp({ roasPage, roasExports, roasPulls, maxUpload = 20 * 1024 * 1024 }: AppOptions): express.Express {
   const app = express();
   app.disable("x-powered-by");
   // Without it Express treats /roas-forecast and /roas-forecast/ as one path, and the redirect below would loop.
@@ -44,15 +49,43 @@ export function createApp({ roasPage, roasExports, maxUpload = 20 * 1024 * 1024 
     res.set("Cache-Control", "no-cache").type("html").send(roasPage);
   });
 
-  app.get(`${ROAS}/api/export`, async (_req, res) => {
+  const tagged = (source: Source, e: SavedExport | null) => (e ? { ...e, source } : null);
+  const storeFor = (source: unknown) => (source === "pull" ? roasPulls : source === "upload" ? roasExports : undefined);
+
+  // The newest daily pull, or the newest upload before the first pull. `?source=pull&id=…` (or
+  // upload) asks for one from the list below instead.
+  app.get(`${ROAS}/api/export`, async (req, res) => {
     try {
-      const latest = await roasExports.latest();
       res.set("Cache-Control", "no-store");
-      if (!latest) {
+      const { source, id } = req.query;
+      let found;
+      if (id !== undefined) {
+        const store = storeFor(source);
+        found = store && typeof id === "string" ? tagged(source as Source, await store.get(id)) : null;
+        if (!found) {
+          res.status(404).json({ error: "That export is no longer kept." });
+          return;
+        }
+      } else {
+        found = tagged("pull", (await roasPulls?.latest()) ?? null) ?? tagged("upload", await roasExports.latest());
+      }
+      if (!found) {
         res.status(204).end();
         return;
       }
-      res.json({ name: latest.name, uploadedAt: latest.uploadedAt, csv: latest.csv });
+      res.json({ id: found.id, source: found.source, name: found.name, uploadedAt: found.uploadedAt, csv: found.csv });
+    } catch (err) {
+      fail(res, err);
+    }
+  });
+
+  // Every export kept, to switch between: the pulls first, then uploads, each newest first.
+  app.get(`${ROAS}/api/exports`, async (_req, res) => {
+    try {
+      const entry = (source: Source) => (i: ExportInfo) => ({ id: i.id, source, name: i.name, uploadedAt: i.uploadedAt, rows: i.rows });
+      const pulls = roasPulls ? (await roasPulls.list()).map(entry("pull")) : [];
+      const uploads = (await roasExports.list()).map(entry("upload"));
+      res.set("Cache-Control", "no-store").json({ exports: [...pulls, ...uploads] });
     } catch (err) {
       fail(res, err);
     }
@@ -77,7 +110,7 @@ export function createApp({ roasPage, roasExports, maxUpload = 20 * 1024 * 1024 
       }
       const info = await roasExports.save(name, req.body, loaded.cohorts.length);
       console.log(`roas-forecast: ${req.ip} uploaded ${info.name} (${info.rows} rows) as ${info.id}`);
-      res.status(201).json({ name: info.name, uploadedAt: info.uploadedAt });
+      res.status(201).json({ id: info.id, source: "upload", name: info.name, uploadedAt: info.uploadedAt });
     } catch (err) {
       fail(res, err);
     }

@@ -90,6 +90,18 @@ importers:
         specifier: ^2.1.4
         version: 2.1.9(@types/node@22.20.1)
 
+  lib/adjust:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.9.0
+        version: 22.20.1
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.4
+        version: 2.1.9(@types/node@22.20.1)
+
   lib/applovin:
     devDependencies:
       '@types/node':
@@ -231,6 +243,9 @@ importers:
 
   web:
     dependencies:
+      '@daemon-tools/adjust':
+        specifier: workspace:*
+        version: link:../lib/adjust
       '@daemon-tools/roas-forecast':
         specifier: workspace:*
         version: link:../lib/roas-forecast

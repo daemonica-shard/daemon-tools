@@ -4,17 +4,19 @@ import { join } from "node:path";
 
 export interface ExportInfo {
   id: string;
-  /** The uploaded file's name. The forecast reads the export date from it. */
+  /** The file's name. The forecast reads the export date from it. */
   name: string;
   uploadedAt: string;
   bytes: number;
   rows: number;
 }
 
+export type SavedExport = ExportInfo & { csv: string };
+
 /**
- * Uploaded exports, kept as uploaded: one CSV plus one JSON per upload, named by upload time so the
- * newest sorts last. Anyone can upload, so the folder can't grow without end: the newest `keep`
- * stay, and each upload deletes the ones before them.
+ * Exports kept as they came: one CSV plus one JSON each, named by when they were saved so the newest
+ * sorts last. Anyone can upload, so the folder can't grow without end: the newest `keep` stay, and
+ * each save deletes the ones before them. Uploads and the daily Adjust pull each have their own.
  */
 export class ExportStore {
   private seq = 0;
@@ -39,14 +41,49 @@ export class ExportStore {
     return info;
   }
 
-  async latest(): Promise<(ExportInfo & { csv: string }) | null> {
+  async latest(): Promise<SavedExport | null> {
     const id = (await this.ids()).pop();
-    if (!id) return null;
-    const info = JSON.parse(await readFile(join(this.dir, `${id}.json`), "utf8")) as ExportInfo;
-    return { ...info, csv: await readFile(join(this.dir, `${id}.csv`), "utf8") };
+    return id ? this.read(id) : null;
   }
 
-  /** Finished uploads, oldest first. */
+  /** One export, or null when there is none by that id (any more). */
+  async get(id: string): Promise<SavedExport | null> {
+    // Only ids from the folder's own listing reach the file system, so no id can point outside it.
+    return (await this.ids()).includes(id) ? this.read(id) : null;
+  }
+
+  /** What is kept, newest first. */
+  async list(): Promise<ExportInfo[]> {
+    const out: ExportInfo[] = [];
+    for (const id of (await this.ids()).reverse()) {
+      const info = await this.info(id);
+      if (info) out.push(info);
+    }
+    return out;
+  }
+
+  private async read(id: string): Promise<SavedExport | null> {
+    const info = await this.info(id);
+    if (!info) return null;
+    try {
+      return { ...info, csv: await readFile(join(this.dir, `${id}.csv`), "utf8") };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw err;
+    }
+  }
+
+  // Null when a save running alongside has just pruned it.
+  private async info(id: string): Promise<ExportInfo | null> {
+    try {
+      return JSON.parse(await readFile(join(this.dir, `${id}.json`), "utf8")) as ExportInfo;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw err;
+    }
+  }
+
+  /** Finished saves, oldest first. */
   private async ids(): Promise<string[]> {
     let files: string[];
     try {

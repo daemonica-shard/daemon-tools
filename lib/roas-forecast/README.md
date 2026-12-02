@@ -20,9 +20,10 @@ open lib/roas-forecast/dist/roas-forecast.html
 page opens on example numbers and a **Load export…** button reads a CSV in the browser. Nothing
 is uploaded anywhere.
 
-The server hosts the same page at `tools.<domain>/roas-forecast/` (see [`web/`](../../web)): there an
-**Upload export…** saves the CSV on the server, and everyone who opens the page sees the latest
-one. That build passes `buildPage({ host: { api: "api/export" } })`, which points the page at the
+The server hosts the same page at `tools.<domain>/roas-forecast/` (see [`web/`](../../web)): there it
+opens on the report the server pulls from Adjust every day, and an **Upload export…** saves a CSV on
+the server, in a list of exports everyone can switch to. That build passes
+`buildPage({ host: { api: "api/export", list: "api/exports" } })`, which points the page at the
 server instead of the bundled export and the browser's own storage.
 
 > **This repo is public.** A page built with `--csv` carries spend, ROAS and campaign names. The

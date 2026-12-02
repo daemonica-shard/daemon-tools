@@ -503,8 +503,9 @@ dashboard in `deploy/grafana/provisioning/dashboards/` hardcodes the expected sp
 ## 15. Browser tools — `tools.DOMAIN` (optional)
 
 Pages for people rather than for Claude, from `web/` in the repo: so far the ROAS forecast at
-`/roas-forecast/`. Uploading an Adjust export there saves it on the server, and everyone who opens
-the page sees the latest one.
+`/roas-forecast/`. The server pulls the forecast's report from Adjust once a day (15.4), and
+everyone who opens the page sees the newest pull. Uploading an Adjust export there saves it on the
+server too, in a list of exports to switch to.
 
 **There is no sign-in.** Anyone who has a page's address can open it, read the export on it (spend,
 revenue, campaign names) and upload a new one. The bare `tools.DOMAIN` answers 404 and every
@@ -536,8 +537,8 @@ docker compose up -d caddy           # recreated for WEB_SUBDOMAIN; the other si
 ```
 
 Uploads live in the `web_data` volume under `/data/roas-forecast/exports`, one CSV + one JSON per
-upload. The 10 newest are kept, and the page shows the newest. They are copies of Adjust exports,
-so they are not on the backup list.
+upload, and the daily pulls under `/data/roas-forecast/pulls`. The 10 newest uploads and the 7
+newest pulls are kept. They are copies of Adjust data, so they are not on the backup list.
 
 ### 15.3 Verify
 
@@ -548,6 +549,32 @@ curl -s -o /dev/null -w '%{http_code}\n' https://tools.DOMAIN/                 #
 
 Then open `https://tools.DOMAIN/roas-forecast`, upload an export, and open the page in another
 browser: it shows the same export, with the upload's date and time in the footer.
+
+### 15.4 Daily pull from Adjust
+
+The report the page pulls is written out in `web/src/adjust-pull.ts`: dimensions, metrics and
+settings, every install day from a fixed first day to yesterday. The server adds two secrets from
+`.env`, like the others:
+
+- `ADJUST_API_TOKEN`: an Adjust user's API token (Account settings → My profile). It reads every
+  app that user can, so a user that sees only the apps the report needs is the safer choice.
+  Resetting it in Adjust stops the pull until `.env` has the new one.
+- `ADJUST_APP_TOKEN`: the token of the app the report is about, from Adjust's app list.
+
+```sh
+# Mac, from the repo root: the API token saved as ~/.config/adjust/token (umask 077; pbpaste > that file)
+rsync -av deploy/docker-compose.yml deploy/.env.example ADMIN@SERVER_IP:/opt/daemon-tools/
+{ printf 'ADJUST_API_TOKEN=%s\n' "$(cat ~/.config/adjust/token)"; echo 'ADJUST_APP_TOKEN=<app token>'; } \
+  | ssh ADMIN@SERVER_IP 'cat >> /opt/daemon-tools/.env'
+
+# server
+cd /opt/daemon-tools
+docker compose up -d web                   # recreated with the two tokens
+docker compose logs web | grep -i adjust   # "pulls the forecast's report once a day", then "saved …"
+```
+
+The first pull comes at start-up after 06:00 UTC, otherwise at the first hourly check after it. A
+failed pull is logged and tried again an hour later, and the page keeps the last good one.
 
 ## 16. Static sites — `anna.DOMAIN` (optional)
 

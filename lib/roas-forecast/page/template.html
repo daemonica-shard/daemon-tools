@@ -242,7 +242,8 @@ table.mini { table-layout: fixed; font-size: 13px; }
     <label class="field adjust-only" for="date-from"><span class="lbl">Installs from</span><input type="date" id="date-from"></label>
     <label class="field adjust-only" for="date-to"><span class="lbl">Installs to</span><input type="date" id="date-to"></label>
     <div class="field">
-      <span class="lbl">Export file</span>
+      <span class="lbl" id="export-lbl">Export file</span>
+      <select id="export-pick" aria-labelledby="export-lbl" hidden></select>
       <div class="upload-row">
         <label class="btn" for="file-input">Load export…</label>
         <input type="file" id="file-input" accept=".csv,text/csv" class="visually-hidden">
@@ -401,7 +402,8 @@ ROAS(N) = ROAS(n) + Σ R(d) × u(d)  for d = n+1 … N</pre>
   // Shown when there is no export to start from: [day, retention %, ROAS %].
   var EXAMPLE = [[0, '', '10'], [1, '40', '14'], [3, '27', '19'], [7, '18', '26'], [14, '13', '33']];
   var KEY = 'cohort-roas-forecast/v1';
-  // Set when a server hosts the page: `api` is where the export everyone sees is read and saved.
+  // Set when a server hosts the page: `api` is where the export everyone sees is read and saved,
+  // `list` where the exports it keeps (daily pulls from Adjust, uploads) are listed.
   var HOST = hostConfig();
 
   // `source` names the export the date range was picked for, so a newer export resets it.
@@ -409,6 +411,8 @@ ROAS(N) = ROAS(n) + Σ R(d) × u(d)  for d = n+1 … N</pre>
                 tailSpread: '0.10', driftSpread: '5', target: '100', cpi: '', rows: null, example: false, paidOnly: false, source: '' };
   // upload: loaded in this browser only. shared: the export on the server, when hosted.
   var upload = null, shared = null, data = null, view = null;
+  // Hosted: the exports the server keeps, to switch between. Daily pulls first, then uploads.
+  var kept = [];
 
   function $(id) { return document.getElementById(id); }
   function h(tag, attrs, kids) {
@@ -667,16 +671,17 @@ ROAS(N) = ROAS(n) + Σ R(d) × u(d)  for d = n+1 … N</pre>
   }
 
   function renderFoot() {
+    if (HOST.list) renderKept();
     var src = upload || bundled();
     if (!data || !src) {
       $('foot').textContent = HOST.api
-        ? 'No export uploaded yet. Load an Adjust report export above: it is saved on the server for everyone who opens this page. Or type a cohort in by hand.'
+        ? 'No export on the server yet. Upload an Adjust report export above: it is saved for everyone who opens this page. Or type a cohort in by hand.'
         : 'No export loaded. Load an Adjust report export above, or type a cohort in by hand. Inputs are remembered in this browser.';
       return;
     }
     var where = upload ? 'loaded in this browser only' + (HOST.api ? ', not saved on the server' : '')
       : !HOST.api ? 'bundled with this page'
-      : ['uploaded', whenLbl(src.uploadedAt)].filter(Boolean).join(' ');
+      : [src.source === 'pull' ? 'pulled from Adjust' : 'uploaded', whenLbl(src.uploadedAt)].filter(Boolean).join(' ');
     $('foot').textContent = 'Data: ' + src.name + ' (' + data.cohorts.length + ' rows, ' + where + '). Cohort-day cells after ' +
       dateLbl(F.fromDay(data.completeThrough)) + ' are ignored because they are still filling in. Inputs are remembered in this browser.';
   }
@@ -1275,13 +1280,47 @@ ROAS(N) = ROAS(n) + Σ R(d) × u(d)  for d = n+1 … N</pre>
       return j;
     });
   }
+  function fromServer(j) { return { id: j.id, source: j.source, name: j.name || 'export.csv', text: j.csv, uploadedAt: j.uploadedAt }; }
   function fetchShared(done) {
-    fetch(HOST.api, { credentials: 'same-origin', cache: 'no-store' })
+    var opening = fetch(HOST.api, { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.status === 204 ? null : answer(r); })
       .then(function (j) {
-        if (j && typeof j.csv === 'string') shared = { name: j.name || 'export.csv', text: j.csv, uploadedAt: j.uploadedAt };
-      }, function (err) { showUploadError('Could not load the shared export: ' + reason(err) + '.'); })
-      .then(done);
+        if (j && typeof j.csv === 'string') shared = fromServer(j);
+      }, function (err) { showUploadError('Could not load the shared export: ' + reason(err) + '.'); });
+    Promise.all([opening, fetchKept()]).then(done);
+  }
+  // A convenience: without the list, the page still shows the export it opened on.
+  function fetchKept() {
+    if (!HOST.list) return Promise.resolve();
+    return fetch(HOST.list, { credentials: 'same-origin', cache: 'no-store' }).then(answer)
+      .then(function (j) { kept = Array.isArray(j.exports) ? j.exports : []; }, function () { kept = []; });
+  }
+  function keptLabel(x) {
+    return x.source === 'pull' ? 'Adjust pull, ' + whenLbl(x.uploadedAt) : x.name + ', uploaded ' + whenLbl(x.uploadedAt);
+  }
+  function renderKept() {
+    var sel = $('export-pick'), cur = !upload && shared && shared.id ? shared.source + ':' + shared.id : '';
+    sel.textContent = '';
+    kept.forEach(function (x) { sel.appendChild(h('option', { value: x.source + ':' + x.id, text: keptLabel(x) })); });
+    // Nothing to switch between with one export, or while the page shows a file the server didn't keep.
+    sel.hidden = kept.length < 2 || !cur;
+    sel.value = cur;
+  }
+  function pickKept(value) {
+    var i = value.indexOf(':'), sel = $('export-pick');
+    $('upload-error').hidden = true;
+    sel.disabled = true;
+    fetch(HOST.api + '?source=' + encodeURIComponent(value.slice(0, i)) + '&id=' + encodeURIComponent(value.slice(i + 1)),
+      { credentials: 'same-origin', cache: 'no-store' })
+      .then(answer)
+      .then(function (j) {
+        var d = F.loadAdjustExport(j.csv, j.name);
+        if (!d.ok) throw new Error('the page cannot read it');
+        shared = fromServer(j); upload = null;
+        useExport(d);
+      })
+      .catch(function (err) { showUploadError('Could not open that export: ' + reason(err) + '.'); renderKept(); })
+      .then(function () { sel.disabled = false; });
   }
   // Saved on the server for everyone. If that fails, the export still loads, for this visit only.
   function share(name, text, d) {
@@ -1291,8 +1330,9 @@ ROAS(N) = ROAS(n) + Σ R(d) × u(d)  for d = n+1 … N</pre>
       method: 'POST', credentials: 'same-origin', body: text,
       headers: { 'Content-Type': 'text/csv', 'X-File-Name': encodeURIComponent(name) }
     }).then(answer).then(function (j) {
-      shared = { name: j.name || name, text: text, uploadedAt: j.uploadedAt };
+      shared = { id: j.id, source: j.source || 'upload', name: j.name || name, text: text, uploadedAt: j.uploadedAt };
       upload = null;
+      return fetchKept();
     }, function (err) {
       upload = { name: name, text: text };
       showUploadError('Not saved on the server: ' + reason(err) + '. It is loaded in this browser for this visit only.');
@@ -1305,6 +1345,7 @@ ROAS(N) = ROAS(n) + Σ R(d) × u(d)  for d = n+1 … N</pre>
   function wire() {
     $('src-adjust').addEventListener('click', function () { setMode('adjust'); });
     $('src-manual').addEventListener('click', function () { setMode('manual'); });
+    $('export-pick').addEventListener('change', function (e) { pickKept(e.target.value); });
     ['from', 'to'].forEach(function (k) {
       $('date-' + k).addEventListener('change', function (e) {
         state[k] = e.target.value;

@@ -51,3 +51,6 @@ web/data/
 # Static sites served from the box live in their own repos; only the README is ours
 deploy/sites/*
 !deploy/sites/README.md
+
+# Each person's own Claude Code settings; shared ones go in .claude/settings.json
+/.claude/settings.local.json

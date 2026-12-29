@@ -52,6 +52,12 @@ jobs:
   deploy-dev:
     needs: build
     runs-on: ubuntu-latest
+    # One deploy at a time on the server, deploy-web.yml's included: one push can start both, and
+    # one's image clean-up can break the other's download. `queue: max` keeps every deploy that is
+    # waiting; by default a newer one cancels it.
+    concurrency:
+      group: server-deploy
+      queue: max
     env:
       HAVE_SERVER: ${{ secrets.DEPLOY_HOST != '' }}
     steps:
@@ -63,6 +69,8 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: |
+            # Without this a failed pull is passed over and the run still ends green.
+            set -e
             cd /opt/daemon-tools
             docker compose pull mcp-dev
             docker compose up -d mcp-dev
@@ -74,6 +82,9 @@ jobs:
   promote-prod:
     if: github.event_name == 'workflow_dispatch' && inputs.promote != ''
     runs-on: ubuntu-latest
+    concurrency:
+      group: server-deploy
+      queue: max
     permissions:
       contents: read
       packages: write
@@ -102,6 +113,7 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: |
+            set -e
             cd /opt/daemon-tools
             docker compose pull mcp
             docker compose up -d mcp

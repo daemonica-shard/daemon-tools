@@ -48,6 +48,10 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Takes turns with the deploys in deploy-mcp.yml, which says why.
+    concurrency:
+      group: server-deploy
+      queue: max
     env:
       HAVE_SERVER: ${{ secrets.DEPLOY_HOST != '' }}
     steps:
@@ -59,9 +63,11 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: |
+            set -e
             cd /opt/daemon-tools
             # The service reaches the server with an rsync of deploy/, which CI does not do.
-            if ! docker compose config --services | grep -qx web; then
+            services=$(docker compose config --services)
+            if ! echo "$services" | grep -qx web; then
               echo "The server's compose file has no web service yet: see deploy/SETUP.md, step 15."
               exit 0
             fi

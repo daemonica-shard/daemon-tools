@@ -13,10 +13,6 @@ const tenantIdSchema = z
 const googleSchema = z.object({
   project: z.string(),
   service_account: z.string(),
-  // BigQuery dataset location, e.g. "me-central1". Only needed by tools that query BigQuery;
-  // BigQuery defaults to US and a mismatch fails with a "not found" that reads like a
-  // permissions error.
-  location: z.string().optional(),
 });
 
 export type GoogleConfig = z.infer<typeof googleSchema>;

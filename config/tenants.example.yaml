@@ -11,7 +11,6 @@ tenants:
     google:
       project: my-project-id
       service_account: /config/firebase/my-project-sa.json
-      location: me-central1        # BigQuery dataset region; only BigQuery-backed tools need it
     keys:
       example-dev: "0000000000000000000000000000000000000000000000000000000000000000"
     allow_emails: []
@@ -20,13 +19,6 @@ tenants:
       # livedoc: Firebase Remote Config inspection (template, version history, tracked features).
       livedoc:
         features_file: /config/features/my-project.yaml
-        cache_ttl_seconds: 300
-      # crashlytics: crash data via the Firebase → BigQuery export. `location` must match where
-      # the export was created; BigQuery defaults to US and a mismatch fails with a "not found"
-      # that reads like a permissions error. Tables only exist once an error event has been
-      # exported, so an empty list means no crashes yet, not a broken link.
-      crashlytics:
-        dataset: firebase_crashlytics
         cache_ttl_seconds: 300
 
   daemonica/sway:

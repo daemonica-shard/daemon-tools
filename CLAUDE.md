@@ -12,7 +12,7 @@ Both games are Unity (C#), iOS + Android, built on the shared TapEmpire internal
 
 - The automation surface (CI YAML, MCP servers, jobs, agents) is **not Unity runtime code** and does not belong in TEL (`_TapEmpireLibrary`), which stays scoped to shared Unity runtime.
 - It is **shared across two GitHub orgs** (TapEmpire + Daemonica). To avoid the cross-org access tax (PAT rotation, allowlists, GitHub App setup), **this repo is PUBLIC**. Only generic workflow/tool logic is exposed; all secrets (Unity license, signing certs, Firebase service accounts, bot tokens) live as secrets in each consuming repo or on the server, never here.
-- **Monorepo, not repo-per-tool.** Decisive reason: the MCP tools and the scheduled jobs **share data fetchers** (e.g. Crashlytics MCP tool + Crashlytics digest job both read the same Firebase/BigQuery source; Coda tool + drift-check job both read Coda). A monorepo lets them import a shared `lib/` instead of duplicating code or publishing internal packages. Split into multiple repos only if a tool ever needs independent OSS release or a radically different stack — not at current scale.
+- **Monorepo, not repo-per-tool.** Decisive reason: the MCP tools and the scheduled jobs **share data fetchers** (e.g. Coda tool + drift-check job both read Coda). A monorepo lets them import a shared `lib/` instead of duplicating code or publishing internal packages. Split into multiple repos only if a tool ever needs independent OSS release or a radically different stack — not at current scale.
 
 ## Repo structure (built incrementally — do NOT pre-scaffold empty folders)
 
@@ -22,10 +22,9 @@ daemon-tools/                 (public, daemonica org)
 ├── fastlane/                 # Fastfile, Matchfile (iOS signing + TestFlight)
 ├── mcp-server/               # hosted aggregator MCP
 │   └── src/
-│       ├── tools/            # remote-config, crashlytics, github, coda, datalens, asana
+│       ├── tools/            # remote-config, github, coda, datalens, asana
 │       └── auth/             # Google OAuth + email allowlist + audit log
 ├── jobs/                     # scheduled jobs
-│   ├── crashlytics-digest/
 │   └── coda-rc-drift/
 ├── lib/                      # ★ SHARED — fetchers used by BOTH mcp-server and jobs
 │   ├── firebase/
@@ -52,10 +51,9 @@ If MCP/jobs are TypeScript, make it a **pnpm/npm workspaces** monorepo so `mcp-s
 
 ### Hosted aggregator MCP (one server, many tools)
 - MCP server core — HTTP/SSE (Streamable HTTP) transport + Google OAuth + email allowlist + audit log.
-- Tools: Remote Config, Crashlytics, GitHub, Coda, Datalens, Asana (Asana only if/when used).
+- Tools: Remote Config, GitHub, Coda, Datalens, Asana (Asana only if/when used).
 
 ### Scheduled jobs / routines
-- Crashlytics digest → notification channel.
 - Coda ↔ Remote Config drift check.
 - Upstream-sync routine (WordGame upstream → Sway).
 
@@ -77,7 +75,7 @@ Work top-down; resolve gating decisions before blocked work.
 1. **CI** *(current focus)* — GameCI build, iOS+Android × debug+release, `workflow_dispatch` (button) + `push: tags: ['v*']`. iOS → fastlane match/gym/pilot → TestFlight. Android → fastlane supply (or artifact). Reusable workflow here + thin wrapper in each game repo.
 2. **Notification channel** — Telegram bot or Discord webhook (PENDING choice); shared `lib/notify`.
 3. **Hosted MCP platform** — provision server, Caddy + Docker Compose, DNS `mcp.<domain>` at Namecheap, MCP skeleton + Google OAuth + allowlist + audit log + one test tool to validate auth.
-4. **Firebase integrations** — Crashlytics (enable BigQuery export → MCP tool + digest job) + Remote Config (MCP tool). Ship together.
+4. **Firebase integrations** — Remote Config (MCP tool).
 5. **More integrations** — GitHub, Coda, Datalens, Asana. ~1–2 days each once platform exists.
 6. **Supporting routines** — Coda↔RC drift check; upstream-sync (mid priority, likely one-shot / learning exercise for the porter-subagent shape).
 7. **Autotest framework** (game-side) — scope what's testable in Sway ($1 recognizer = easy unit tests, input = simulated, HUD = Zenject harness, visuals = skip), then stroke regression suite, then generalize.
@@ -118,6 +116,7 @@ Work top-down; resolve gating decisions before blocked work.
 - **Notification channel**: **Telegram** (bot token + chat ID; one-curl send, strong mobile push). Shared `lib/notify`.
 - **MCP/jobs language**: **TypeScript** (pnpm workspaces; official MCP SDK is TS-first).
 - **Repo visibility**: **public** (daemonica org) — for cross-org sharing; all secrets stay in consuming repos / on the server.
+- **Crashlytics**: **dropped** (Dec 2026) — the tools read Firebase's BigQuery export, which uses up BigQuery's limits too fast.
 
 ## Git conventions (match the user's established preference)
 - Commit messages: single subject line, no body unless explicitly asked.

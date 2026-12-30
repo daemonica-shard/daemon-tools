@@ -1,6 +1,6 @@
 {
   "uid": "claude-code-usage",
-  "title": "Claude Code usage",
+  "title": "Claude Code and Codex usage",
   "description": "Usage history from jobs/claude-usage (transcripts, exact) plus live activity from Claude Code's OTLP export. The live counters are per-session: each session starts at zero and its series disappears 5 minutes after the session ends, so sums over them are meaningless \u2014 increase() overcounts by extrapolating short-lived series, last_over_time undercounts by missing finished ones. Totals therefore come from the archive; live metrics show shape only.",
   "tags": [
     "claude",
@@ -8,7 +8,7 @@
   ],
   "timezone": "utc",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "refresh": "5m",
   "time": {
     "from": "now-90d",
@@ -22,7 +22,7 @@
       "id": 1,
       "type": "stat",
       "title": "Tokens",
-      "description": "Exact figure, reconstructed from Claude Code transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -64,7 +64,7 @@
       "id": 2,
       "type": "stat",
       "title": "Cost",
-      "description": "Exact figure, reconstructed from Claude Code transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -106,7 +106,7 @@
       "id": 3,
       "type": "stat",
       "title": "Output tokens",
-      "description": "Output is the honest measure of work done. Cache reads dwarf everything by volume and cost a fraction, so a total-token figure mostly measures context size. Exact figure, reconstructed from Claude Code transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Output is the honest measure of work done. Cache reads dwarf everything by volume and cost a fraction, so a total-token figure mostly measures context size. Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -190,7 +190,7 @@
       "id": 5,
       "type": "timeseries",
       "title": "Tokens per day by type",
-      "description": "Exact figure, reconstructed from Claude Code transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -237,7 +237,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Cost per day",
-      "description": "Exact figure, reconstructed from Claude Code transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -284,7 +284,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Output tokens per day by model",
-      "description": "Exact figure, reconstructed from Claude Code transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -330,7 +330,7 @@
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Live activity \u2014 tokens/sec by model",
+      "title": "Live activity \u2014 Claude Code tokens/sec by model",
       "description": "Live OTLP, rate over a short window \u2014 the one thing these counters do reliably. They reset per session, so they cannot produce trustworthy totals; use the archive panels for that.",
       "gridPos": {
         "h": 9,

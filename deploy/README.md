@@ -57,9 +57,8 @@ If a mount is already orphaned, `--inplace` cannot reattach it — only recreati
 docker compose up -d --force-recreate prometheus   # `restart` is NOT enough; it keeps the old mount
 ```
 
-For Prometheus specifically, prefer to get it right in one pass: recreating drops the in-memory
-delta-to-cumulative state and shows up as a counter reset on the live Grafana panels, whereas
-`--inplace` + `docker compose kill -s SIGHUP prometheus` applies the change with no restart at all.
+For Prometheus specifically, prefer to get it right in one pass: `--inplace` +
+`docker compose kill -s SIGHUP prometheus` applies the change with no restart at all.
 Directory mounts (`./keycloak/themes`, `./landing`) are immune — the trap is single files only.
 
 ## Config layout (server-only, never in git)

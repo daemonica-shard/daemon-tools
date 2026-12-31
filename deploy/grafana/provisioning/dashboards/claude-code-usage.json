@@ -1,14 +1,14 @@
 {
   "uid": "claude-code-usage",
   "title": "Claude Code and Codex usage",
-  "description": "Usage history from jobs/claude-usage, counted from the Claude Code and Codex transcripts on this Mac. Finished days arrive the next morning; today's running total arrives every 10 minutes. Claude Code's own live counters are left out on purpose: every open session writes its own running total to the same series, so any sum or rate over them comes out more than a thousand times too high.",
+  "description": "Usage history from jobs/claude-usage, counted from the Claude Code and Codex transcripts on this Mac. Finished days arrive the next morning; today's running total arrives every 30 minutes.",
   "tags": [
     "claude",
     "usage"
   ],
   "timezone": "utc",
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "refresh": "5m",
   "time": {
     "from": "now-90d",
@@ -22,7 +22,7 @@
       "id": 1,
       "type": "stat",
       "title": "Tokens",
-      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage.",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -64,7 +64,7 @@
       "id": 2,
       "type": "stat",
       "title": "Cost",
-      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage.",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -106,7 +106,7 @@
       "id": 3,
       "type": "stat",
       "title": "Output tokens",
-      "description": "Output is the honest measure of work done. Cache reads dwarf everything by volume and cost a fraction, so a total-token figure mostly measures context size. Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Output is the honest measure of work done. Cache reads dwarf everything by volume and cost a fraction, so a total-token figure mostly measures context size. Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage.",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -190,7 +190,7 @@
       "id": 5,
       "type": "timeseries",
       "title": "Tokens per day by type",
-      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -237,7 +237,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Cost per day",
-      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -284,7 +284,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Output tokens per day by model",
-      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage. Not derived from the live counters, which reset every session.",
+      "description": "Exact figure, reconstructed from Claude Code and Codex transcripts by jobs/claude-usage.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -331,7 +331,7 @@
       "id": 9,
       "type": "stat",
       "title": "Today so far",
-      "description": "Claude Code and Codex on this Mac since midnight, this Mac's time. Counted from the transcripts by jobs/claude-usage --today and sent every 10 minutes while the Mac is awake. \"Nothing yet\" means it has not sent anything today.",
+      "description": "Claude Code and Codex on this Mac since midnight, this Mac's time. Counted from the transcripts by jobs/claude-usage --today and sent every 30 minutes while the Mac is awake. \"Nothing yet\" means it has not sent anything today.",
       "gridPos": {
         "h": 9,
         "w": 12,

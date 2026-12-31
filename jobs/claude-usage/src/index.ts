@@ -11,7 +11,7 @@ import { publishToday } from "./today.js";
 const USAGE = `claude-usage — archive Claude Code token usage before the transcripts are pruned
 
   claude-usage                 refresh the archive, publish finished days (nightly)
-  claude-usage --today         only send today's running total (every 10 minutes)
+  claude-usage --today         only send today's running total (every 30 minutes)
   claude-usage --digest        also post a summary to Telegram (weekly)
 
 Options:

@@ -409,23 +409,22 @@ Then add the connector in Claude Desktop or claude.ai using just the URL — the
 
 ## 14. Metrics — Prometheus + Grafana (optional)
 
-Claude Code can push token/cost telemetry over OTLP. Prometheus stores it; Grafana draws it. There
-is no collector in between — Prometheus ingests OTLP directly, so a collector would only forward.
+Token and cost history for Claude Code and Codex. `jobs/claude-usage` counts the transcripts on your
+Mac and pushes the totals over OTLP; Prometheus stores them; Grafana draws them. There is no collector
+in between — Prometheus ingests OTLP directly, so a collector would only forward.
 
 Worth being clear about what this is *not*: it measures **tokens**, while a Max plan is metered on
 rate-limit windows. `/usage` inside Claude Code remains the only authority on how much of your plan
 you have consumed. These two numbers will not agree and neither is wrong.
 
-It also only sees machines you configure, from the day you configure them. The dashboard does not use
-it: every number there comes from `jobs/claude-usage`, which counts the local transcripts (see the
-second point in 14.4 for why).
+It also only sees the Mac the job runs on.
 
 ### 14.1 DNS + secrets
 
 `grafana` and `otel` A records from step 9. Then in `.env`:
 
 ```sh
-OTEL_INGEST_TOKEN=$(openssl rand -hex 32)        # one shared value, all clients
+OTEL_INGEST_TOKEN=$(openssl rand -hex 32)        # the job on the Mac gets the same value, 14.4
 GRAFANA_ADMIN_PASSWORD=$(openssl rand -base64 24)
 GRAFANA_OIDC_SECRET=                             # filled in 14.2
 ```
@@ -453,34 +452,19 @@ docker compose up -d prometheus grafana
 docker compose logs -f grafana        # provisioning errors surface here, not in the UI
 ```
 
-### 14.4 Point Claude Code at it
+### 14.4 Send it the numbers
 
-Per machine, in `~/.claude/settings.json` — so it applies to every session without touching shell
-profiles:
+Install the job on the Mac: [jobs/claude-usage](../jobs/claude-usage/README.md#scheduling-macos). Its
+env file takes `https://otel.DOMAIN/api/v1/otlp` and the `OTEL_INGEST_TOKEN` from 14.1.
 
-```json
-{
-  "env": {
-    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
-    "OTEL_METRICS_EXPORTER": "otlp",
-    "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
-    "OTEL_EXPORTER_OTLP_ENDPOINT": "https://otel.DOMAIN/api/v1/otlp",
-    "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Bearer OTEL_INGEST_TOKEN",
-    "OTEL_METRICS_INCLUDE_SESSION_ID": "false"
-  }
-}
-```
+**Leave Claude Code's own telemetry (`CLAUDE_CODE_ENABLE_TELEMETRY`) off.** It ran here until
+2026-12-31 and no chart could use it, because both ways of running it are bad:
 
-Three settings that are load-bearing:
-
-- **Do not set `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta`.** Prometheus needs
-  cumulative counters; delta silently produces flat panels rather than an error.
-- **`OTEL_METRICS_INCLUDE_SESSION_ID=false`.** Session ID is unbounded — left on, every session
-  creates a permanent new time series and the database grows without limit. The price is that every
-  open session writes its own running total to the same series, and Prometheus reads each drop between
-  them as a restart. Any sum or rate over these counters comes out more than a thousand times too high.
-- **Leave `OTEL_LOG_USER_PROMPTS` unset.** It is off by default, and prompt text from a work
-  machine does not belong in a metrics store.
+- **With session IDs**, every session creates a permanent new time series and the database grows
+  without limit.
+- **Without them**, every open session writes its own running total to the same series, and Prometheus
+  reads each drop between them as a restart. Any sum or rate over these counters comes out more than a
+  thousand times too high.
 
 ### 14.5 Verify
 
@@ -490,17 +474,20 @@ curl -s -o /dev/null -w 'ingest without token: %{http_code}\n' https://otel.DOMA
 curl -s -o /dev/null -w 'query API: %{http_code}\n' https://otel.DOMAIN/api/v1/query?query=up
 ```
 
-Both should be `401`. Then run a Claude Code session, wait one export interval (60s), and check the
-names actually landed:
+Both should be `401`. Then send today's total from the Mac and check the names actually landed:
 
 ```sh
+# Mac, from the repo root
+jobs/claude-usage/launchd/run.sh --today
+```
+
+```sh
+# server
 docker compose exec prometheus wget -qO- \
   'http://localhost:9090/api/v1/label/__name__/values' | tr ',' '\n' | grep claude
 ```
 
-Expect `claude_code_token_usage_tokens_total` and friends. The exact spelling comes from
-OTLP-to-Prometheus name translation (dots to underscores, unit appended, `_total` for counters), which
-can shift between versions.
+Expect `claude_usage_today_tokens`, `claude_usage_archive_daily_tokens` and friends.
 
 ## 15. Browser tools — `tools.DOMAIN` (optional)
 

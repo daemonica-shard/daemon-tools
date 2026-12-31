@@ -34,9 +34,7 @@ smaller — so max is what preserves pruned history.
 ## Scope
 
 Local to the machine it runs on. It reads *this* Mac's transcripts, and only while the machine is
-awake. Claude Code usage from another laptop, or from the web app, is invisible to it. If you need
-usage aggregated across machines, that is the OpenTelemetry path (`deploy/` — Prometheus + Grafana),
-not this.
+awake. Claude Code usage from another laptop, or from the web app, is invisible to it.
 
 ## Usage
 
@@ -94,7 +92,7 @@ of your personal working hours.
 
 ### Today's running total
 
-Every 10 minutes `--today` counts today again from the transcripts and sends the result, for the
+Every 30 minutes `--today` counts today again from the transcripts and sends the result, for the
 dashboard's "Today so far" tile. It has its own metric names (`claude_usage_today_*`) and never
 touches the archive. A missed run costs nothing: the next one sends the full number.
 
@@ -106,8 +104,8 @@ The tile's queries rely on two things:
 - **They take the `max` across instances, not the `sum`.** The instance is the hostname, and macOS
   changes that from network to network, so a sum would count one Mac's day twice.
 
-Claude Code's own live counters are no substitute. With session IDs off, every open session writes its
-own running total to the same series ([SETUP.md](../../deploy/SETUP.md), 14.4).
+Claude Code's own live counters are no substitute, so they are switched off
+([SETUP.md](../../deploy/SETUP.md), 14.4 has the reason).
 
 ## Scheduling (macOS)
 
@@ -136,7 +134,7 @@ for job in archive today digest; do
 done
 ```
 
-Archive runs nightly at 03:10, today's total goes out every 10 minutes, and the digest goes out Monday
+Archive runs nightly at 03:10, today's total goes out every 30 minutes, and the digest goes out Monday
 at 09:00. Unlike cron, launchd runs a missed calendar interval when the machine next wakes, so a
 sleeping laptop does not silently skip nights.
 

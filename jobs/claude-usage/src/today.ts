@@ -3,7 +3,7 @@ import type { DayUsage } from "./ccusage.js";
 import { compact } from "./digest.js";
 import { attrs, endpointFromEnv, envelope, localDate, send, TOKEN_TYPES } from "./publish.js";
 
-// Today's running total, sent every few minutes so the dashboard is not blind until the nightly run.
+// Today's running total, sent through the day so the dashboard is not blind until the nightly run.
 //
 // Counted from the transcripts, not taken from Claude Code's own OTLP counters: with session IDs off
 // (deploy/SETUP.md 14.4) every open session writes its own running total to one shared series, and

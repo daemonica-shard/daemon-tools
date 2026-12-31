@@ -93,7 +93,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # Metrics store. Claude Code pushes OTLP straight in — no collector in between, since a
+  # Metrics store. jobs/claude-usage pushes OTLP straight in — no collector in between, since a
   # collector would only forward. Never published by Caddy except its OTLP write path.
   prometheus:
     image: prom/prometheus:v3.1.0
@@ -104,12 +104,8 @@ services:
       # The whole point is history the transcripts no longer hold, so retain years, not days.
       - --storage.tsdb.retention.time=3y
       - --web.enable-otlp-receiver
-      # Claude Code exports counters with delta temporality and ignores
-      # OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative, so Prometheus' native OTLP
-      # receiver drops every counter it sends ("invalid temporality and type combination") while
-      # letting the non-counter metrics through — which looks like partial success. This converts
-      # delta to cumulative on ingest instead of rejecting it. Experimental, and the conversion
-      # state is in memory: a Prometheus restart shows up as a counter reset.
+      # Only for Claude Code's own counters, off since 2026-12-31 (SETUP.md 14.4). The job sends gauges,
+      # which do not need it, so this can go whenever Prometheus is next recreated.
       - --enable-feature=otlp-deltatocumulative
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro

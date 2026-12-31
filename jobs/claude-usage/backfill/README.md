@@ -13,7 +13,7 @@ The result is two clearly separate series rather than one continuous metric:
 
 | Metric | Source | Type |
 |--------|--------|------|
-| `claude_code_*` | live OTLP from Claude Code | counters |
+| `claude_code_*` | live OTLP from Claude Code, off since 2026-12-31 | counters |
 | `claude_usage_archive_daily_*` | this archive, from transcripts | gauges |
 
 They are kept apart on purpose. A counter is a running total and Prometheus derives rates from how

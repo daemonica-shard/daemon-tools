@@ -24,7 +24,7 @@ const DEFAULT_SPEC = "ccusage@latest";
 // version if an upstream release ever changes the JSON shape under us.
 //
 // `cached` runs the copy npx already has instead of asking npm for a newer one. It is for the run that
-// fires every few minutes: half the time, and picking up new releases stays the nightly run's job.
+// fires all day long: half the time, and picking up new releases stays the nightly run's job.
 export async function fetchDaily({ cached = false } = {}): Promise<DayUsage[]> {
   const spec = process.env.CCUSAGE_SPEC ?? DEFAULT_SPEC;
   const { stdout } = await run("npx", [...(cached ? ["--prefer-offline"] : []), "-y", spec, "daily", "--json"], {

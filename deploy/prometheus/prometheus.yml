@@ -1,11 +1,11 @@
-# Claude Code pushes metrics in over OTLP (enabled by --web.enable-otlp-receiver), so there is
+# jobs/claude-usage pushes metrics in over OTLP (enabled by --web.enable-otlp-receiver), so there is
 # nothing to scrape for usage data — no scrape_configs entry will ever mention a laptop.
 global:
   scrape_interval: 60s
 
 # OTLP names are translated to Prometheus convention on ingest: dots become underscores, the
-# unit is appended, and counters gain _total. `claude_code.token.usage` (unit: tokens) therefore
-# arrives as `claude_code_token_usage_tokens_total`. Confirm the real names after first data:
+# unit is appended, and counters gain _total. The job sends unitless gauges whose names already fit,
+# so `claude_usage_today_tokens` arrives as written. Confirm the real names after first data:
 #   docker compose exec prometheus wget -qO- \
 #     'http://localhost:9090/api/v1/label/__name__/values' | tr ',' '\n' | grep claude
 otlp:
@@ -18,8 +18,7 @@ storage:
     # laptop that was asleep (or a job that failed) catch up when it next runs, so it is sized for
     # an absence rather than for the one-day lag of the normal case.
     #
-    # Reloadable with SIGHUP, no restart: restarting Prometheus discards the in-memory
-    # delta-to-cumulative state and shows up as a counter reset on the live panels.
+    # Reloadable with SIGHUP, no restart.
     out_of_order_time_window: 7d
 
 scrape_configs:

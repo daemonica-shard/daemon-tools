@@ -25,6 +25,8 @@ wrong.
 3. Publishes each newly finished day to Prometheus, so the Grafana panels keep moving.
 4. With `--digest`, formats the last 7 days and sends it to Telegram.
 
+With `--today` it does none of that, and only sends [today's running total](#todays-running-total).
+
 The merge takes the **larger** reading for any day it already holds. A day inside the window can
 only grow as you work; a day that has aged out vanishes from the report rather than returning
 smaller — so max is what preserves pruned history.
@@ -42,6 +44,7 @@ not this.
 pnpm --filter claude-usage build
 
 node dist/index.js                 # refresh the archive, publish finished days
+node dist/index.js --today         # only send today's running total
 node dist/index.js --digest        # also send the digest to Telegram
 node dist/index.js --dry-run       # print the digest instead of sending
 node dist/index.js --days 30       # widen the digest window
@@ -68,8 +71,8 @@ Three consequences worth knowing:
 
 - **The archive panels run a day behind.** Today is never published: its total is still growing, and
   a day may only ever be sent once. The dashboard's stat panels `sum_over_time()` every sample in
-  range, so a second sample for a day it already holds silently inflates the totals. Live activity
-  covers the present; this covers the record.
+  range, so a second sample for a day it already holds silently inflates the totals. "Today so
+  far" covers the present; this covers the record.
 - **Backdated samples need a window.** A day's sample is always in the past, which Prometheus
   rejects at its default `out_of_order_time_window` of `0`. `deploy/prometheus/prometheus.yml` sets
   `7d`, sized for a laptop that slept rather than for the ordinary one-day lag. `WINDOW_DAYS` in
@@ -88,6 +91,23 @@ node dist/index.js --publish-since 2026-08-12    # only days Prometheus does not
 
 The archive lives outside the repo on purpose — **this repo is public**, and the archive is a record
 of your personal working hours.
+
+### Today's running total
+
+Every 10 minutes `--today` counts today again from the transcripts and sends the result, for the
+dashboard's "Today so far" tile. It has its own metric names (`claude_usage_today_*`) and never
+touches the archive. A missed run costs nothing: the next one sends the full number.
+
+The tile's queries rely on two things:
+
+- **Each total says which day it belongs to**, as local midnight in
+  `claude_usage_today_start_time_seconds`. The tile drops anything from an earlier day. Without that,
+  a Mac that slept through midnight would show yesterday's total as today's.
+- **They take the `max` across instances, not the `sum`.** The instance is the hostname, and macOS
+  changes that from network to network, so a sum would count one Mac's day twice.
+
+Claude Code's own live counters are no substitute. With session IDs off, every open session writes its
+own running total to the same series ([SETUP.md](../../deploy/SETUP.md), 14.4).
 
 ## Scheduling (macOS)
 
@@ -108,7 +128,7 @@ chmod 600 ~/.claude-usage/env
 
 chmod +x "$REPO/jobs/claude-usage/launchd/run.sh"
 
-for job in archive digest; do
+for job in archive today digest; do
   sed -e "s#REPO#$REPO#g" -e "s#HOME#$HOME#g" \
     "$REPO/jobs/claude-usage/launchd/com.daemonica.claude-usage.$job.plist" \
     > ~/Library/LaunchAgents/com.daemonica.claude-usage.$job.plist
@@ -116,8 +136,9 @@ for job in archive digest; do
 done
 ```
 
-Archive runs nightly at 03:10; digest goes out Monday at 09:00. Unlike cron, launchd runs a missed
-calendar interval when the machine next wakes, so a sleeping laptop does not silently skip nights.
+Archive runs nightly at 03:10, today's total goes out every 10 minutes, and the digest goes out Monday
+at 09:00. Unlike cron, launchd runs a missed calendar interval when the machine next wakes, so a
+sleeping laptop does not silently skip nights.
 
 **`PATH` matters.** launchd gives an agent almost no environment: no shell profile, so no nvm, so
 neither `node` nor the `npx` this job shells out to. That is what the env file is for. If you switch
@@ -134,7 +155,7 @@ launchctl kickstart -p "gui/$(id -u)/com.daemonica.claude-usage.digest"   # forc
 To remove:
 
 ```sh
-for job in archive digest; do
+for job in archive today digest; do
   launchctl bootout "gui/$(id -u)/com.daemonica.claude-usage.$job"
   rm ~/Library/LaunchAgents/com.daemonica.claude-usage.$job.plist
 done
@@ -146,5 +167,6 @@ done
 pnpm --filter claude-usage test
 ```
 
-Covers the merge rule (including that pruned days survive) and digest formatting. The ccusage call
-itself is not mocked — it is one `execFile` with a JSON parse, and mocking it would test the mock.
+Covers the merge rule (including that pruned days survive), what gets published and digest formatting.
+The ccusage call itself is not mocked — it is one `execFile` with a JSON parse, and mocking it would
+test the mock.

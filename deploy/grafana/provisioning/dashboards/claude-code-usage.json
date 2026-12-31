@@ -1,14 +1,14 @@
 {
   "uid": "claude-code-usage",
   "title": "Claude Code and Codex usage",
-  "description": "Usage history from jobs/claude-usage (transcripts, exact) plus live activity from Claude Code's OTLP export. The live counters are per-session: each session starts at zero and its series disappears 5 minutes after the session ends, so sums over them are meaningless \u2014 increase() overcounts by extrapolating short-lived series, last_over_time undercounts by missing finished ones. Totals therefore come from the archive; live metrics show shape only.",
+  "description": "Usage history from jobs/claude-usage, counted from the Claude Code and Codex transcripts on this Mac. Finished days arrive the next morning; today's running total arrives every 10 minutes. Claude Code's own live counters are left out on purpose: every open session writes its own running total to the same series, so any sum or rate over them comes out more than a thousand times too high.",
   "tags": [
     "claude",
     "usage"
   ],
   "timezone": "utc",
   "schemaVersion": 39,
-  "version": 5,
+  "version": 6,
   "refresh": "5m",
   "time": {
     "from": "now-90d",
@@ -328,10 +328,10 @@
       ]
     },
     {
-      "id": 8,
-      "type": "timeseries",
-      "title": "Live activity \u2014 Claude Code tokens/sec by model",
-      "description": "Live OTLP, rate over a short window \u2014 the one thing these counters do reliably. They reset per session, so they cannot produce trustworthy totals; use the archive panels for that.",
+      "id": 9,
+      "type": "stat",
+      "title": "Today so far",
+      "description": "Claude Code and Codex on this Mac since midnight, this Mac's time. Counted from the transcripts by jobs/claude-usage --today and sent every 10 minutes while the Mac is awake. \"Nothing yet\" means it has not sent anything today.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -345,31 +345,84 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 70,
-            "stacking": {
-              "mode": "normal"
-            },
-            "lineWidth": 0
-          }
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "noValue": "Nothing yet"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Tokens"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Output tokens"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Cost"
+              },
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
+        "reduceOptions": {
           "calcs": [
-            "sum"
+            "lastNotNull"
           ]
-        }
+        },
+        "textMode": "value_and_name",
+        "graphMode": "none"
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (model) (rate(claude_code_token_usage_tokens_total[5m]))",
-          "legendFormat": "{{model}}"
+          "expr": "sum(max by (type) (last_over_time(claude_usage_today_tokens[24h]) and on (instance) (time() - last_over_time(claude_usage_today_start_time_seconds[24h]) < 86400)))",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "max(last_over_time(claude_usage_today_tokens{type=\"output\"}[24h]) and on (instance) (time() - last_over_time(claude_usage_today_start_time_seconds[24h]) < 86400))",
+          "instant": true
+        },
+        {
+          "refId": "C",
+          "expr": "max(last_over_time(claude_usage_today_cost_USD[24h]) and on (instance) (time() - last_over_time(claude_usage_today_start_time_seconds[24h]) < 86400))",
+          "instant": true
         }
       ]
     }

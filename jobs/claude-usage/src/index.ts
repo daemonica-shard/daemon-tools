@@ -6,10 +6,12 @@ import { fetchDaily } from "./ccusage.js";
 import { compact, formatDigest, sum } from "./digest.js";
 import { configFromEnv, send } from "@daemon-tools/notify";
 import { localDate, publish } from "./publish.js";
+import { publishToday } from "./today.js";
 
 const USAGE = `claude-usage — archive Claude Code token usage before the transcripts are pruned
 
   claude-usage                 refresh the archive, publish finished days (nightly)
+  claude-usage --today         only send today's running total (every 10 minutes)
   claude-usage --digest        also post a summary to Telegram (weekly)
 
 Options:
@@ -31,6 +33,7 @@ const WINDOW_DAYS = 7;
 
 
 interface Options {
+  today: boolean;
   digest: boolean;
   days: number;
   archivePath: string;
@@ -41,7 +44,7 @@ interface Options {
 
 function parseArgs(argv: string[]): Options {
   const defaultPath = process.env.CLAUDE_USAGE_ARCHIVE ?? join(homedir(), ".claude-usage", "archive.json");
-  const options: Options = { digest: false, days: 7, archivePath: defaultPath, dryRun: false, publish: true };
+  const options: Options = { today: false, digest: false, days: 7, archivePath: defaultPath, dryRun: false, publish: true };
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -51,6 +54,7 @@ function parseArgs(argv: string[]): Options {
       return value;
     };
     switch (arg) {
+      case "--today": options.today = true; break;
       case "--digest": options.digest = true; break;
       case "--dry-run": options.dryRun = true; options.digest = true; break;
       case "--days": {
@@ -76,6 +80,13 @@ function parseArgs(argv: string[]): Options {
 
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
+
+  // Leaves the archive and its state alone: those belong to the nightly run.
+  if (options.today) {
+    console.log(await publishToday(await fetchDaily({ cached: true }), new Date()));
+    return;
+  }
+
   const today = localDate();
 
   const before = await load(options.archivePath);

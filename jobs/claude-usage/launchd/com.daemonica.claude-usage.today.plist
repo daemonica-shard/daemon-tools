@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Today's running total, every 10 minutes. Replace REPO and HOME with absolute paths (see README). -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.daemonica.claude-usage.today</string>
+
+	<key>ProgramArguments</key>
+	<array>
+		<string>REPO/jobs/claude-usage/launchd/run.sh</string>
+		<string>--today</string>
+	</array>
+
+	<!-- Minutes ending in 5 stay clear of the nightly run (03:10) and the digest (Monday 09:00),
+	     either of which may be installing a new ccusage at that moment. -->
+	<key>StartCalendarInterval</key>
+	<array>
+		<dict><key>Minute</key><integer>5</integer></dict>
+		<dict><key>Minute</key><integer>15</integer></dict>
+		<dict><key>Minute</key><integer>25</integer></dict>
+		<dict><key>Minute</key><integer>35</integer></dict>
+		<dict><key>Minute</key><integer>45</integer></dict>
+		<dict><key>Minute</key><integer>55</integer></dict>
+	</array>
+
+	<key>RunAtLoad</key>
+	<true/>
+
+	<!-- A line every 10 minutes would bury the nightly ones. Errors still reach the log. -->
+	<key>StandardOutPath</key>
+	<string>/dev/null</string>
+	<key>StandardErrorPath</key>
+	<string>HOME/Library/Logs/claude-usage.log</string>
+</dict>
+</plist>

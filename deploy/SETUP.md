@@ -416,8 +416,9 @@ Worth being clear about what this is *not*: it measures **tokens**, while a Max 
 rate-limit windows. `/usage` inside Claude Code remains the only authority on how much of your plan
 you have consumed. These two numbers will not agree and neither is wrong.
 
-It also only sees machines you configure, from the day you configure them. For history that already
-happened, `jobs/claude-usage` reads the local transcripts instead.
+It also only sees machines you configure, from the day you configure them. The dashboard does not use
+it: every number there comes from `jobs/claude-usage`, which counts the local transcripts (see the
+second point in 14.4 for why).
 
 ### 14.1 DNS + secrets
 
@@ -475,7 +476,9 @@ Three settings that are load-bearing:
 - **Do not set `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta`.** Prometheus needs
   cumulative counters; delta silently produces flat panels rather than an error.
 - **`OTEL_METRICS_INCLUDE_SESSION_ID=false`.** Session ID is unbounded — left on, every session
-  creates a permanent new time series and the database grows without limit.
+  creates a permanent new time series and the database grows without limit. The price is that every
+  open session writes its own running total to the same series, and Prometheus reads each drop between
+  them as a restart. Any sum or rate over these counters comes out more than a thousand times too high.
 - **Leave `OTEL_LOG_USER_PROMPTS` unset.** It is off by default, and prompt text from a work
   machine does not belong in a metrics store.
 
@@ -495,10 +498,9 @@ docker compose exec prometheus wget -qO- \
   'http://localhost:9090/api/v1/label/__name__/values' | tr ',' '\n' | grep claude
 ```
 
-Expect `claude_code_token_usage_tokens_total` and friends. **If the names differ, fix the dashboard
-rather than assuming it is broken** — OTLP-to-Prometheus name translation (dots to underscores,
-unit appended, `_total` for counters) is the part most likely to shift between versions, and the
-dashboard in `deploy/grafana/provisioning/dashboards/` hardcodes the expected spelling.
+Expect `claude_code_token_usage_tokens_total` and friends. The exact spelling comes from
+OTLP-to-Prometheus name translation (dots to underscores, unit appended, `_total` for counters), which
+can shift between versions.
 
 ## 15. Browser tools — `tools.DOMAIN` (optional)
 

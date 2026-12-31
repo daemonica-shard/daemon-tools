@@ -14,7 +14,7 @@ import type { Archive } from "./archive.js";
 // the series must be continuous across the two eras, or every panel gets a seam on the day this
 // job took over.
 
-const TOKEN_TYPES = {
+export const TOKEN_TYPES = {
   inputTokens: "input",
   outputTokens: "output",
   cacheCreationTokens: "cacheCreation",
@@ -108,7 +108,7 @@ interface DataPoint {
   attributes: Attribute[];
 }
 
-function attrs(pairs: Record<string, string>): Attribute[] {
+export function attrs(pairs: Record<string, string>): Attribute[] {
   return Object.entries(pairs).map(([key, value]) => ({ key, value: { stringValue: value } }));
 }
 
@@ -157,6 +157,10 @@ export function payload(archive: Archive, days: string[], instance: string): unk
     });
   }
 
+  return envelope(metrics, instance);
+}
+
+export function envelope(metrics: unknown[], instance: string): unknown {
   return {
     resourceMetrics: [
       {

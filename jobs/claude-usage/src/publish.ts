@@ -23,6 +23,10 @@ export const TOKEN_TYPES = {
 
 const TOKENS_METRIC = "claude_usage_archive_daily_tokens";
 const COST_METRIC = "claude_usage_archive_daily_cost_USD";
+// The last finished day dealt with, sent every time. A day without usage has no sample, so a missing
+// one proves nothing: this is how the server's Monday summary (deploy/usage-summary) tells "nothing
+// used on Sunday" from "the Mac has not sent Sunday yet".
+const THROUGH_METRIC = "claude_usage_archive_through_time_seconds";
 
 export interface PublishState {
   updatedAt: string;
@@ -112,9 +116,15 @@ export function attrs(pairs: Record<string, string>): Attribute[] {
   return Object.entries(pairs).map(([key, value]) => ({ key, value: { stringValue: value } }));
 }
 
+export interface PayloadOptions {
+  instance: string;
+  today: string; // YYYY-MM-DD
+  now: string; // ISO time of sending
+}
+
 // OTLP JSON. uint64 fields are strings in the proto3 JSON mapping — a nanosecond timestamp is well
 // past the point where a JSON number stays exact.
-export function payload(archive: Archive, days: string[], instance: string): unknown {
+export function payload(archive: Archive, days: string[], opts: PayloadOptions): unknown {
   const tokens: DataPoint[] = [];
   const cost: DataPoint[] = [];
 
@@ -156,8 +166,16 @@ export function payload(archive: Archive, days: string[], instance: string): unk
       gauge: { dataPoints: cost },
     });
   }
+  // In the same request as the days: Prometheus takes or refuses a batch as a whole, so the server
+  // never hears "done through Sunday" without Sunday's numbers.
+  const through = Date.parse(`${shift(opts.today, -1)}T00:00:00Z`) / 1000;
+  metrics.push({
+    name: THROUGH_METRIC,
+    description: "The last finished day the archive job has dealt with, as that day's 00:00 UTC",
+    gauge: { dataPoints: [{ timeUnixNano: `${Date.parse(opts.now)}000000`, asDouble: through, attributes: [] }] },
+  });
 
-  return envelope(metrics, instance);
+  return envelope(metrics, opts.instance);
 }
 
 export function envelope(metrics: unknown[], instance: string): unknown {
@@ -265,7 +283,7 @@ export async function publish(archive: Archive, opts: PublishOptions): Promise<s
     ? `; ${tooOld.length} day(s) past the ${opts.windowDays}d window written off (${range(tooOld)}) — only backfill/README.md can recover those`
     : "";
 
-  if (days.length) await send(endpoint, payload(archive, days, opts.instance ?? hostname()));
+  await send(endpoint, payload(archive, days, { ...opts, instance: opts.instance ?? hostname() }));
 
   // Only after a successful send: a throw above leaves the state untouched so the next run retries.
   if (days.length || tooOld.length || seed.length) {

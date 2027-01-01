@@ -1,7 +1,7 @@
 # claude-usage
 
-Archives Claude Code token usage before Claude Code deletes it, and posts a weekly summary to
-Telegram.
+Archives Claude Code token usage before Claude Code deletes it, and sends the totals to the server, where
+Grafana draws them.
 
 ## Why
 
@@ -23,9 +23,11 @@ wrong.
 1. Shells out to `npx ccusage daily --json`.
 2. Merges the result into `~/.claude-usage/archive.json`, keyed by date.
 3. Publishes each newly finished day to Prometheus, so the Grafana panels keep moving.
-4. With `--digest`, formats the last 7 days and sends it to Telegram.
 
 With `--today` it does none of that, and only sends [today's running total](#todays-running-total).
+
+The Monday summary in Telegram is the server's job: `deploy/usage-summary` builds it from what this one
+has sent ([SETUP.md](../../deploy/SETUP.md), 14.6).
 
 The merge takes the **larger** reading for any day it already holds. A day inside the window can
 only grow as you work; a day that has aged out vanishes from the report rather than returning
@@ -53,9 +55,6 @@ pnpm --filter claude-usage build
 
 node dist/index.js                 # refresh the archive, publish finished days
 node dist/index.js --today         # only send today's running total
-node dist/index.js --digest        # also send the digest to Telegram
-node dist/index.js --dry-run       # print the digest instead of sending
-node dist/index.js --days 30       # widen the digest window
 node dist/index.js --no-publish    # refresh only, leave Prometheus alone
 ```
 
@@ -64,8 +63,6 @@ first, so use that one when the Mac is away from home.
 
 | Variable | Meaning |
 |---|---|
-| `TELEGRAM_BOT_TOKEN` | Same bot as the CI build notifications. Unset → digest skipped, not failed. |
-| `TELEGRAM_CHAT_ID` | Target chat. Unset → digest skipped. |
 | `CLAUDE_USAGE_ARCHIVE` | Archive path. Default `~/.claude-usage/archive.json`. |
 | `CLAUDE_USAGE_OTLP_ENDPOINT` | OTLP base, e.g. `https://otel.<domain>/api/v1/otlp`. Unset → publish skipped, not failed. |
 | `CLAUDE_USAGE_OTLP_TOKEN` | The server's `OTEL_INGEST_TOKEN`. Unset → publish skipped. |
@@ -91,6 +88,10 @@ Three consequences worth knowing:
   `src/index.ts` must match it.
 - **Days past that window are written off**, named once in the log. Only the promtool block import
   can recover those.
+
+Every run also says which day it is done with, in `claude_usage_archive_through_time_seconds`, even when
+there is no new day to send. A day without usage has no sample of its own, so without this the server's
+Monday summary could not tell a quiet Sunday from a Mac that has not reported yet.
 
 State lives in `~/.claude-usage/published.json`, next to the archive: the days already dealt with,
 so nothing is sent twice. A first run publishes *only yesterday* and writes off everything earlier —
@@ -133,8 +134,6 @@ cat > ~/.claude-usage/env <<EOF
 PATH=$(dirname "$(which node)"):/usr/bin:/bin
 NODE=$(which node)
 TZ=$(readlink /etc/localtime | sed 's#.*/zoneinfo/##')
-TELEGRAM_BOT_TOKEN=...
-TELEGRAM_CHAT_ID=...
 CLAUDE_USAGE_OTLP_ENDPOINT=https://otel.<domain>/api/v1/otlp
 CLAUDE_USAGE_OTLP_TOKEN=...
 EOF
@@ -142,7 +141,7 @@ chmod 600 ~/.claude-usage/env
 
 chmod +x "$REPO/jobs/claude-usage/launchd/run.sh"
 
-for job in archive today digest; do
+for job in archive today; do
   sed -e "s#REPO#$REPO#g" -e "s#HOME#$HOME#g" \
     "$REPO/jobs/claude-usage/launchd/com.daemonica.claude-usage.$job.plist" \
     > ~/Library/LaunchAgents/com.daemonica.claude-usage.$job.plist
@@ -150,9 +149,8 @@ for job in archive today digest; do
 done
 ```
 
-Archive runs nightly at 03:10, today's total goes out every 30 minutes, and the digest goes out Monday
-at 09:00. Unlike cron, launchd runs a missed calendar interval when the machine next wakes, so a
-sleeping laptop does not silently skip nights.
+Archive runs nightly at 03:10 and today's total goes out every 30 minutes. Unlike cron, launchd runs a
+missed calendar interval when the machine next wakes, so a sleeping laptop does not silently skip nights.
 
 **`PATH` matters.** launchd gives an agent almost no environment: no shell profile, so no nvm, so
 neither `node` nor the `npx` this job shells out to. That is what the env file is for. If you switch
@@ -163,13 +161,13 @@ Check on it:
 ```sh
 launchctl list | grep claude-usage      # second column is the last exit status; 0 is good
 tail -f ~/Library/Logs/claude-usage.log
-launchctl kickstart -p "gui/$(id -u)/com.daemonica.claude-usage.digest"   # force a run now
+launchctl kickstart -p "gui/$(id -u)/com.daemonica.claude-usage.archive"   # force a run now
 ```
 
 To remove:
 
 ```sh
-for job in archive today digest; do
+for job in archive today; do
   launchctl bootout "gui/$(id -u)/com.daemonica.claude-usage.$job"
   rm ~/Library/LaunchAgents/com.daemonica.claude-usage.$job.plist
 done
@@ -181,6 +179,6 @@ done
 pnpm --filter claude-usage test
 ```
 
-Covers the merge rule (including that pruned days survive), what gets published and digest formatting.
+Covers the merge rule (including that pruned days survive) and what gets published.
 The ccusage call itself is not mocked — it is one `execFile` with a JSON parse, and mocking it would
 test the mock.

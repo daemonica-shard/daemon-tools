@@ -154,6 +154,24 @@ services:
       prometheus:
         condition: service_healthy
 
+  # Last week's tokens to Telegram every Monday at 09:00, read from Prometheus (SETUP.md 14.6). A stock
+  # Node image running a mounted script, so there is nothing to build. Without the two Telegram values
+  # in .env it does nothing.
+  usage-summary:
+    image: node:22-alpine
+    restart: unless-stopped
+    user: node
+    command: ["node", "/app/summary.mjs"]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      USAGE_TZ: ${USAGE_TZ:-UTC}
+    volumes:
+      - ./usage-summary:/app:ro
+      # Remembers the last week sent. At /home/node because a new volume takes the owner of the folder
+      # it covers, and that one already belongs to the user this runs as.
+      - usage_summary_data:/home/node
+
   # Browser tools at WEB_SUBDOMAIN.DOMAIN: the ROAS forecast so far, at /roas-forecast/. No
   # sign-in: anyone with a page's address can open it and upload. Uploads and the daily Adjust
   # pulls live in web_data. Without the two Adjust tokens in .env there is no pull, only uploads.
@@ -179,4 +197,5 @@ volumes:
   keycloak_db:
   prometheus_data:
   grafana_data:
+  usage_summary_data:
   web_data:

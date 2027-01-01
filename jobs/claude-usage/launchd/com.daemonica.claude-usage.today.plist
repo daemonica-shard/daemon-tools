@@ -12,8 +12,8 @@
 		<string>--today</string>
 	</array>
 
-	<!-- :05 and :35 stay clear of the nightly run (03:10) and the digest (Monday 09:00),
-	     either of which may be installing a new ccusage at that moment. -->
+	<!-- :05 and :35 stay clear of the nightly run (03:10), which may be installing a new ccusage
+	     at that moment. -->
 	<key>StartCalendarInterval</key>
 	<array>
 		<dict><key>Minute</key><integer>5</integer></dict>

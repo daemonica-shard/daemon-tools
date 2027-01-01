@@ -3,22 +3,18 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { load, merge, save } from "./archive.js";
 import { fetchDaily } from "./ccusage.js";
-import { compact, formatDigest, sum } from "./digest.js";
-import { configFromEnv, send } from "@daemon-tools/notify";
 import { localDate, publish } from "./publish.js";
 import { publishToday } from "./today.js";
+import { compact, sum } from "./totals.js";
 
 const USAGE = `claude-usage — archive Claude Code token usage before the transcripts are pruned
 
   claude-usage                 refresh the archive, publish finished days (nightly)
   claude-usage --today         only send today's running total (every 30 minutes)
-  claude-usage --digest        also post a summary to Telegram (weekly)
 
 Options:
-  --days N        digest window in days (default 7)
   --archive PATH  archive location (default ~/.claude-usage/archive.json,
                   or $CLAUDE_USAGE_ARCHIVE)
-  --dry-run       print the digest instead of sending it
   --no-publish    refresh the archive only, do not push to Prometheus
   --publish-since YYYY-MM-DD
                   publish from this day on, for a deliberate catch-up. Only days
@@ -34,17 +30,14 @@ const WINDOW_DAYS = 7;
 
 interface Options {
   today: boolean;
-  digest: boolean;
-  days: number;
   archivePath: string;
-  dryRun: boolean;
   publish: boolean;
   publishSince?: string;
 }
 
 function parseArgs(argv: string[]): Options {
   const defaultPath = process.env.CLAUDE_USAGE_ARCHIVE ?? join(homedir(), ".claude-usage", "archive.json");
-  const options: Options = { today: false, digest: false, days: 7, archivePath: defaultPath, dryRun: false, publish: true };
+  const options: Options = { today: false, archivePath: defaultPath, publish: true };
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -55,14 +48,6 @@ function parseArgs(argv: string[]): Options {
     };
     switch (arg) {
       case "--today": options.today = true; break;
-      case "--digest": options.digest = true; break;
-      case "--dry-run": options.dryRun = true; options.digest = true; break;
-      case "--days": {
-        const days = Number(next());
-        if (!Number.isInteger(days) || days < 1) throw new Error("--days must be a positive integer");
-        options.days = days;
-        break;
-      }
       case "--archive": options.archivePath = next(); break;
       case "--no-publish": options.publish = false; break;
       case "--publish-since": {
@@ -115,17 +100,6 @@ async function main(): Promise<void> {
       }),
     );
   }
-
-  if (!options.digest) return;
-
-  const text = formatDigest(after, today, options.days);
-  if (options.dryRun) {
-    console.log(`\n${text}`);
-    return;
-  }
-  const results = await send(text, configFromEnv());
-  const delivered = results.filter((r) => r.sent).map((r) => r.channel);
-  console.log(delivered.length ? `digest sent to ${delivered.join(", ")}` : "digest skipped (no channel configured)");
 }
 
 main().catch((err: unknown) => {

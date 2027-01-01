@@ -489,6 +489,33 @@ docker compose exec prometheus wget -qO- \
 
 Expect `claude_usage_today_tokens`, `claude_usage_archive_daily_tokens` and friends.
 
+### 14.6 Monday summary to Telegram (optional)
+
+`usage-summary` posts last week's tokens, Monday to Sunday, every Monday at 09:00. It reads Prometheus, so
+the Mac need not be online at that moment. It does need the Mac's nightly run to have sent Sunday: until
+then it waits, and from 20:00 it sends what it has and names the missing days.
+
+In `.env`:
+
+```sh
+TELEGRAM_BOT_TOKEN=     # same bot as the CI build notifications
+TELEGRAM_CHAT_ID=       # the chat it writes to
+USAGE_TZ=               # your home zone, as TZ in the Mac job's env file, e.g. Europe/Berlin
+```
+
+```sh
+# Mac, from the repo root
+rsync -av deploy/docker-compose.yml deploy/.env.example deploy/usage-summary ADMIN@SERVER_IP:/opt/daemon-tools/
+
+# server
+docker compose up -d usage-summary
+docker compose logs usage-summary                                 # "next message: …"
+docker compose exec usage-summary node /app/summary.mjs --print   # last week's message, without sending it
+```
+
+Nothing arrives before the next Monday: the very first start skips a week whose 09:00 has passed. A failed
+send is tried again every five minutes, and a server that was down on Monday sends when it is back.
+
 ## 15. Browser tools — `tools.DOMAIN` (optional)
 
 Pages for people rather than for Claude, from `web/` in the repo: so far the ROAS forecast at

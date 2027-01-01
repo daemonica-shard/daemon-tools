@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "pnpm --filter '@daemon-tools/*' build && pnpm --filter mcp-server dev",
     "build": "pnpm -r build",
-    "test": "pnpm -r build && pnpm -r test",
+    "test": "pnpm -r build && pnpm -r test && node --test deploy/usage-summary/summary.test.mjs",
     "typecheck": "pnpm -r typecheck",
     "keygen": "pnpm --filter mcp-server keygen"
   }

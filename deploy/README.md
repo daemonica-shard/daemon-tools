@@ -117,4 +117,5 @@ need no backup: running the site's deploy script again puts them back.
 
 - Add a person/key: `pnpm keygen` locally → paste hash into `config/<env>/tenants.yaml` → `docker compose restart mcp` (or `mcp-dev`)
 - Rollback: `docker compose pull` a pinned `:sha-...` tag (edit compose or retag) → `up -d`
+- Change the Monday summary: edit `usage-summary/summary.mjs`, rsync the folder, `docker compose restart usage-summary`
 - Logs: `docker compose logs -f mcp` · audit trail: `docker compose exec mcp cat /data/audit.jsonl`

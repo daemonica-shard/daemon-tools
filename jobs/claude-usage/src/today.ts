@@ -1,7 +1,7 @@
 import { hostname } from "node:os";
 import type { DayUsage } from "./ccusage.js";
-import { compact } from "./digest.js";
 import { attrs, endpointFromEnv, envelope, localDate, send, TOKEN_TYPES } from "./publish.js";
+import { compact } from "./totals.js";
 
 // Today's running total, sent through the day so the dashboard is not blind until the nightly run.
 //

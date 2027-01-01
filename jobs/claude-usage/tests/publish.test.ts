@@ -110,8 +110,11 @@ interface Emitted {
   }[];
 }
 
+// The run that sends Aug 14: a little after midnight on the 15th, in a zone ahead of UTC.
+const SENDING = { instance: "test-host", today: "2026-08-15", now: "2026-08-14T23:10:00.000Z" };
+
 function emit(days: string[]): Emitted {
-  return payload(archive(...days), days, "test-host") as Emitted;
+  return payload(archive(...days), days, SENDING) as Emitted;
 }
 
 function metric(p: Emitted, name: string) {
@@ -125,7 +128,11 @@ describe("payload", () => {
   // day this job took over from the manual backfill.
   it("emits the archive's own metric names", () => {
     const names = emit(["2026-08-14"]).resourceMetrics[0].scopeMetrics[0].metrics.map((m) => m.name);
-    expect(names).toEqual(["claude_usage_archive_daily_tokens", "claude_usage_archive_daily_cost_USD"]);
+    expect(names).toEqual([
+      "claude_usage_archive_daily_tokens",
+      "claude_usage_archive_daily_cost_USD",
+      "claude_usage_archive_through_time_seconds",
+    ]);
   });
 
   it("stamps a day at its own midnight UTC, in nanoseconds", () => {
@@ -142,6 +149,21 @@ describe("payload", () => {
     );
     expect(byType).toEqual({ input: 10, output: 100, cacheCreation: 20, cacheRead: 30 });
     expect(points.every((p) => p.attributes.some((a) => a.key === "model" && a.value.stringValue === "claude-opus-5"))).toBe(true);
+  });
+
+  // A Sunday without usage sends no sample. The server's Monday summary would wait for it all day if
+  // nothing told it that the Mac is done with Sunday.
+  it("says which day it is done with, even when there is no day to send", () => {
+    for (const days of [["2026-08-14"], []]) {
+      const points = metric(emit(days), "claude_usage_archive_through_time_seconds").gauge.dataPoints;
+      expect(points).toEqual([
+        {
+          timeUnixNano: `${Date.parse(SENDING.now)}000000`,
+          asDouble: Date.parse("2026-08-14T00:00:00Z") / 1000,
+          attributes: [],
+        },
+      ]);
+    }
   });
 
   // The archive is per-machine; a second Mac must land on its own series rather than overwrite

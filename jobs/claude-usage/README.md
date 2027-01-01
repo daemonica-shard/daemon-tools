@@ -31,6 +31,16 @@ The merge takes the **larger** reading for any day it already holds. A day insid
 only grow as you work; a day that has aged out vanishes from the report rather than returning
 smaller — so max is what preserves pruned history.
 
+### Time zone
+
+"Can only grow" is true only while midnight stays put. Take the Mac to another time zone and every day
+in the window is recounted with different hours in it. The merge keeps whichever version is larger, so
+some late-evening hours end up in two days and the archive slowly drifts too high.
+
+So set `TZ` in the env file to your home zone. The job and the ccusage it starts both follow it, and
+days keep the same edges wherever the Mac is. launchd still goes by the Mac's own clock, which is fine:
+a run that comes before midnight at home sends that day the next night.
+
 ## Scope
 
 Local to the machine it runs on. It reads *this* Mac's transcripts, and only while the machine is
@@ -49,6 +59,9 @@ node dist/index.js --days 30       # widen the digest window
 node dist/index.js --no-publish    # refresh only, leave Prometheus alone
 ```
 
+These run with your shell's settings. `launchd/run.sh` takes the same flags and reads the env file
+first, so use that one when the Mac is away from home.
+
 | Variable | Meaning |
 |---|---|
 | `TELEGRAM_BOT_TOKEN` | Same bot as the CI build notifications. Unset → digest skipped, not failed. |
@@ -56,6 +69,7 @@ node dist/index.js --no-publish    # refresh only, leave Prometheus alone
 | `CLAUDE_USAGE_ARCHIVE` | Archive path. Default `~/.claude-usage/archive.json`. |
 | `CLAUDE_USAGE_OTLP_ENDPOINT` | OTLP base, e.g. `https://otel.<domain>/api/v1/otlp`. Unset → publish skipped, not failed. |
 | `CLAUDE_USAGE_OTLP_TOKEN` | The server's `OTEL_INGEST_TOKEN`. Unset → publish skipped. |
+| `TZ` | [Time zone](#time-zone) the days are counted in, e.g. `Europe/Berlin`. Unset → the Mac's own, which changes on a trip. |
 | `CCUSAGE_SPEC` | npx spec for ccusage. Default `ccusage@latest`; pin here if a release breaks the JSON shape. |
 
 ## Publishing to Prometheus
@@ -98,7 +112,7 @@ touches the archive. A missed run costs nothing: the next one sends the full num
 
 The tile's queries rely on two things:
 
-- **Each total says which day it belongs to**, as local midnight in
+- **Each total says which day it belongs to**, as midnight in the job's [time zone](#time-zone), in
   `claude_usage_today_start_time_seconds`. The tile drops anything from an earlier day. Without that,
   a Mac that slept through midnight would show yesterday's total as today's.
 - **They take the `max` across instances, not the `sum`.** The instance is the hostname, and macOS
@@ -112,11 +126,13 @@ Claude Code's own live counters are no substitute, so they are switched off
 ```sh
 REPO=$(git rev-parse --show-toplevel)
 
-# Secrets and PATH in one 600 file, so they stay out of the plists.
+# Secrets and PATH in one 600 file, so they stay out of the plists. TZ is filled in from the Mac's
+# clock, so run this at home or type your home zone instead.
 mkdir -p ~/.claude-usage
 cat > ~/.claude-usage/env <<EOF
 PATH=$(dirname "$(which node)"):/usr/bin:/bin
 NODE=$(which node)
+TZ=$(readlink /etc/localtime | sed 's#.*/zoneinfo/##')
 TELEGRAM_BOT_TOKEN=...
 TELEGRAM_CHAT_ID=...
 CLAUDE_USAGE_OTLP_ENDPOINT=https://otel.<domain>/api/v1/otlp

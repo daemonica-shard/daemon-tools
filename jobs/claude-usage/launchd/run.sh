@@ -11,6 +11,8 @@ if [ -f "$ENV_FILE" ]; then
 	. "$ENV_FILE"
 	export PATH TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID
 	export CLAUDE_USAGE_OTLP_ENDPOINT CLAUDE_USAGE_OTLP_TOKEN
+	# The zone days are counted in, wherever the Mac is. Only when set: an empty TZ would mean UTC.
+	if [ -n "${TZ:-}" ]; then export TZ; fi
 fi
 
 # Resolve the package from this script's own location, so the checkout can move without edits.
